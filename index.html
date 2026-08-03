@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>DEKROU LOYER - Suivi & Encaissement</title>
+  
+  <meta name="theme-color" content="#0284c7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="data:application/manifest+json;utf8,{
+    &quot;name&quot;: &quot;DEKROU LOYER&quot;,
+    &quot;short_name&quot;: &quot;DEKROU LOYER&quot;,
+    &quot;start_url&quot;: &quot;.&quot;,
+    &quot;display&quot;: &quot;standalone&quot;,
+    &quot;background_color&quot;: &quot;#0f172a&quot;,
+    &quot;theme_color&quot;: &quot;#0284c7&quot;,
+    &quot;icons&quot;: [{&quot;src&quot;: &quot;https://cdn-icons-png.flaticon.com/512/2489/2489756.png&quot;, &quot;sizes&quot;: &quot;512x512&quot;, &quot;type&quot;: &quot;image/png&quot;}]
+  }">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    input, select, textarea { -webkit-user-select: text; user-select: text; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen pb-24 font-sans antialiased">
+
+  <!-- En-tête Principal -->
+  <header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-30 shadow-md">
+    <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <div class="w-8 h-8 bg-sky-500 rounded-lg flex items-center justify-center font-bold text-slate-900 text-lg shadow">🏢</div>
+        <div>
+          <h1 class="font-bold text-base tracking-tight text-white flex items-center gap-1.5">
+            DEKROU LOYER <span class="bg-sky-500 text-slate-900 text-xs px-1.5 py-0.5 rounded font-black">PRO</span>
+          </h1>
+          <p class="text-[10px] text-slate-400 font-medium">Gestion Immobilière & Encaissements</p>
+        </div>
+      </div>
+      <div class="flex gap-1.5">
+        <button onclick="openHelpModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-600">❓ Aide</button>
+        <button onclick="openBackupModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-600">💾 Secours</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteneur Principal -->
+  <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
+
+    <!-- KPI Synthèse -->
+    <section class="bg-gradient-to-br from-slate-800 to-slate-800/80 p-4 rounded-2xl border border-slate-700/60 shadow-lg relative overflow-hidden">
+      <div class="flex justify-between items-start mb-1">
+        <div class="text-xs font-medium text-slate-400 uppercase tracking-wider">Loyers Attendus Ce Mois</div>
+        <span id="proBadgeStatus" class="bg-slate-700 text-slate-300 text-[10px] px-2 py-0.5 rounded-full cursor-pointer" onclick="openProModalDirectly()">Version Gratuite</span>
+      </div>
+      
+      <div id="totalExpectedRent" class="text-3xl font-black text-sky-400 my-1">0 FCFA</div>
+      
+      <div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-700/50 mt-2 text-xs">
+        <div>
+          <span class="text-slate-400 block text-[10px]">✅ Total Perçu :</span>
+          <span id="totalCollectedRent" class="font-bold text-emerald-400">0 FCFA</span>
+        </div>
+        <div>
+          <span class="text-slate-400 block text-[10px]">⚠️ Restes à Encaisser :</span>
+          <span id="totalPendingRent" class="font-bold text-rose-400">0 FCFA</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filtres & Recherche -->
+    <div class="space-y-2">
+      <input type="text" id="searchInput" oninput="renderTenants()" placeholder="🔍 Rechercher locataire ou lot..." 
+             class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition">
+      
+      <div class="flex gap-2">
+        <button onclick="setFilter('all')" id="filter-all" class="flex-1 py-1.5 text-xs font-medium rounded-lg bg-sky-500 text-slate-950 font-bold">Tous</button>
+        <button onclick="setFilter('late')" id="filter-late" class="flex-1 py-1.5 text-xs font-medium rounded-lg bg-slate-800 text-slate-400 border border-slate-700">En Retard</button>
+        <button onclick="setFilter('ok')" id="filter-ok" class="flex-1 py-1.5 text-xs font-medium rounded-lg bg-slate-800 text-slate-400 border border-slate-700">À Jour</button>
+      </div>
+    </div>
+
+    <!-- Liste des Locataires -->
+    <section id="tenantsList" class="space-y-3"></section>
+
+  </main>
+
+  <!-- Bouton Flottant Ajout -->
+  <div class="fixed bottom-5 left-0 right-0 max-w-md mx-auto px-4 z-20">
+    <button onclick="openNewTenantModal()" class="w-full bg-gradient-to-r from-sky-600 to-sky-500 hover:from-sky-500 hover:to-sky-600 text-slate-950 font-black py-3.5 rounded-xl shadow-xl flex items-center justify-center gap-2 text-base active:scale-[0.98] transition">
+      <span class="text-xl">+</span> AJOUTER UN LOCATAIRE / LOT
+    </button>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal Nouveau/Edit Locataire -->
+  <div id="modalNewTenant" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+        <h3 id="modalTenantTitle" class="font-bold text-lg text-white">Ajouter un Locataire</h3>
+        <button onclick="closeModal('modalNewTenant')" class="text-slate-400 hover:text-white font-bold text-xl">&times;</button>
+      </div>
+      <form id="formNewTenant" onsubmit="handleSaveTenant(event)" class="space-y-3">
+        <input type="hidden" id="editTenantId">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Nom Complet du Locataire *</label>
+          <input type="text" id="tenantName" required placeholder="Ex: M. Jean Kouassi" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Désignation du Bien / Appartement *</label>
+          <input type="text" id="tenantLot" required placeholder="Ex: Appt B3 - Immeuble Horizon" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Téléphone WhatsApp (CI) *</label>
+          <input type="tel" id="tenantPhone" required value="+225 " class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm font-mono">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Loyer Mensuel (FCFA) *</label>
+            <input type="number" id="tenantRent" required min="1000" placeholder="Ex: 150000" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm font-bold text-sky-400">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Jour limite d'échéance *</label>
+            <input type="number" id="tenantDueDay" min="1" max="31" required value="5" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+          </div>
+        </div>
+        <button type="submit" class="w-full bg-sky-500 text-slate-950 font-bold py-3 rounded-lg mt-2">Enregistrer le Locataire</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Encaissement Loyer -->
+  <div id="modalPayRent" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+        <h3 class="font-bold text-lg text-white">Encaisser un Loyer</h3>
+        <button onclick="closeModal('modalPayRent')" class="text-slate-400 hover:text-white font-bold text-xl">&times;</button>
+      </div>
+      <div id="payTenantInfo" class="text-xs text-slate-400">Locataire : -</div>
+      <form onsubmit="handlePayRentSubmit(event)" class="space-y-3">
+        <input type="hidden" id="payTenantId">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Montant Encaissé (FCFA) *</label>
+          <input type="number" id="payRentAmount" required min="1000" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm font-bold text-emerald-400">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Mois Concerné *</label>
+          <input type="month" id="payRentMonth" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Mode de Règlement</label>
+          <select id="payRentMethod" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+            <option value="Espèces">💵 Espèces / Cash</option>
+            <option value="Wave">🌊 Wave</option>
+            <option value="Orange Money">🍊 Orange Money</option>
+            <option value="MTN MoMo">🟡 MTN Mobile Money</option>
+            <option value="Virement Bancaire">🏦 Virement Bancaire</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full bg-emerald-500 text-slate-950 font-bold py-3 rounded-lg">Valider & Générer Quittance</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Fiche Locataire & Relance WhatsApp -->
+  <div id="modalTenantDetail" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+        <div>
+          <h3 id="detailTenantName" class="font-bold text-lg text-white">-</h3>
+          <p id="detailTenantLot" class="text-xs text-sky-400 font-medium">-</p>
+        </div>
+        <button onclick="closeModal('modalTenantDetail')" class="text-slate-400 hover:text-white font-bold text-xl">&times;</button>
+      </div>
+      
+      <div class="bg-slate-900 p-3 rounded-xl space-y-1.5 border border-slate-800 text-xs">
+        <div class="flex justify-between">
+          <span class="text-slate-400">Téléphone WhatsApp :</span>
+          <span id="detailTenantPhone" class="font-mono text-slate-200">-</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Loyer Mensuel Fixe :</span>
+          <span id="detailTenantRent" class="font-bold text-white">-</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Échéance mensuelle :</span>
+          <span id="detailTenantDueDay" class="font-semibold text-slate-300">-</span>
+        </div>
+      </div>
+
+      <!-- Module Relances WhatsApp -->
+      <div class="space-y-2">
+        <div class="flex justify-between items-center">
+          <label class="block text-xs font-semibold text-slate-300">💬 Relances & Avis WhatsApp :</label>
+          <span id="relanceStatusNotice" class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30 hidden">✅ Locataire à jour</span>
+        </div>
+        
+        <div id="relanceButtonsGroup" class="grid grid-cols-3 gap-2">
+          <button id="btnRelanceAmicale" onclick="sendTenantRelance('amicale')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] p-2 rounded-lg font-medium disabled:opacity-30 disabled:cursor-not-allowed">Rappel Amical</button>
+          <button id="btnRelanceAvis" onclick="sendTenantRelance('avis')" class="bg-amber-900/40 hover:bg-amber-900/60 text-amber-300 border border-amber-800 text-[11px] p-2 rounded-lg font-medium disabled:opacity-30 disabled:cursor-not-allowed">Avis Échéance</button>
+          <button id="btnRelanceDemeure" onclick="sendTenantRelance('mise_en_demeure')" class="bg-rose-900/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800 text-[11px] p-2 rounded-lg font-medium disabled:opacity-30 disabled:cursor-not-allowed">Demeure</button>
+        </div>
+      </div>
+
+      <!-- Historique Mouvements -->
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Historique des Paiements</h4>
+          <button onclick="sendTenantStatementWhatsApp()" class="text-[10px] bg-sky-500/20 text-sky-400 border border-sky-500/40 px-2 py-0.5 rounded font-semibold">📄 Relevé WhatsApp</button>
+        </div>
+        <div id="detailTenantHistory" class="space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
+      </div>
+
+      <div class="pt-2 flex gap-2">
+        <button onclick="openEditTenantModal()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white text-xs py-2 rounded-lg font-semibold">✏️ Modifier Fiche</button>
+        <button onclick="deleteCurrentTenant()" class="bg-rose-900/30 text-rose-400 border border-rose-800 text-xs px-3 py-2 rounded-lg">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Aide -->
+  <div id="modalHelp" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-800 w-full max-w-md rounded-2xl border border-slate-700 p-5 space-y-4 relative shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+        <h3 class="font-bold text-base text-white">💡 À quoi sert DEKROU LOYER ?</h3>
+        <button onclick="closeModal('modalHelp')" class="text-slate-400 hover:text-white font-bold text-xl">&times;</button>
+      </div>
+      <div class="text-xs text-slate-300 space-y-2.5 leading-relaxed">
+        <p><strong>DEKROU LOYER</strong> simplifie la gestion locative :</p>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>Gestion des locataires :</strong> Associez chaque locataire à son loyer et son jour d'échéance.</li>
+          <li><strong>Encaissement :</strong> Saisissez les règlements (Wave, Cash, Virement).</li>
+          <li><strong>Quittances :</strong> Envoyez immédiatement la quittance sur WhatsApp.</li>
+          <li><strong>Désactivation automatique :</strong> Les boutons encaisser et relancer se désactivent dès que le locataire est à jour.</li>
+        </ul>
+      </div>
+      <button onclick="closeModal('modalHelp')" class="w-full bg-sky-500 text-slate-950 font-bold py-2.5 rounded-xl text-xs">J'ai compris !</button>
+    </div>
+  </div>
+
+  <!-- Modal Backup / Secours -->
+  <div id="modalBackup" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+        <h3 class="font-bold text-lg text-white">Sauvegarde & Secours</h3>
+        <button onclick="closeModal('modalBackup')" class="text-slate-400 hover:text-white font-bold text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">Données stockées sur cet appareil.</p>
+      <div class="space-y-2 pt-2">
+        <button onclick="exportDataCSV()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-lg text-xs flex items-center justify-center gap-2">📊 Exporter en Excel / CSV</button>
+        <button onclick="exportDataJSON()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-semibold py-2.5 rounded-lg text-xs flex items-center justify-center gap-2">📥 Sauvegarde (.JSON)</button>
+        <label class="block w-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-semibold py-2.5 rounded-lg text-xs text-center cursor-pointer">
+          📤 Restaurer un Fichier DEKROU LOYER
+          <input type="file" id="importFileInput" accept=".json" onchange="importDataJSON(event)" class="hidden">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Clé PRO -->
+  <div id="modalPro" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-800 w-full max-w-md rounded-2xl border border-sky-500/40 p-5 space-y-4 relative shadow-2xl">
+      <div class="text-center space-y-1">
+        <div class="inline-block bg-sky-500/20 text-sky-400 p-2 rounded-full text-2xl mb-1">⚡</div>
+        <h3 class="font-black text-xl text-white">Passer à DEKROU LOYER PRO</h3>
+        <p class="text-xs text-slate-400">Gestion locative illimitée à vie pour <strong>10 000 FCFA</strong>.</p>
+      </div>
+      <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 text-center space-y-1">
+        <div class="text-[10px] text-slate-400 uppercase">ID Unique Téléphone :</div>
+        <div id="deviceIdDisplay" class="font-mono font-bold text-sky-400 text-sm tracking-wider">DKL-XXXX-XX</div>
+      </div>
+      <div class="space-y-2">
+        <button onclick="contactWhatsAppForKey()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg">💬 Commander ma Clé sur WhatsApp</button>
+        <div class="pt-2">
+          <label class="block text-xs text-slate-400 mb-1">Clé d'Activation :</label>
+          <div class="flex gap-2">
+            <input type="text" id="activationKeyInput" placeholder="Ex: DKL-8392-8821" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase">
+            <button onclick="activateProVersion()" class="bg-sky-500 text-slate-950 font-bold px-4 rounded-lg text-xs">Activer</button>
+          </div>
+        </div>
+      </div>
+      <button onclick="closeModal('modalPro')" class="w-full text-xs text-slate-500 hover:text-slate-400 pt-1">Fermer</button>
+    </div>
+  </div>
+
+  <!-- SCRIPT LOGIQUE JS -->
+  <script>
+    const FREE_LIMIT = 3;
+    const WHATSAPP_CONTACT = "2250506509722";
+    const SECRET_KEY = "VALEURS_IVOIRES_2026";
+    
+    let tenants = [];
+    let currentFilter = 'all';
+    let selectedTenantId = null;
+    let isProActive = false;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initDatabase();
+      checkProStatus();
+    });
+
+    function initDatabase() {
+      const saved = localStorage.getItem("vdi_dekrou_tenants");
+      if (saved) {
+        try { tenants = JSON.parse(saved); } catch (e) { tenants = []; }
+      }
+      renderTenants();
+    }
+
+    function saveData() {
+      localStorage.setItem("vdi_dekrou_tenants", JSON.stringify(tenants));
+      renderTenants();
+    }
+
+    function openHelpModal() { openModal("modalHelp"); }
+    function openBackupModal() { openModal("modalBackup"); }
+    function openProModalDirectly() {
+      document.getElementById("deviceIdDisplay").textContent = getDeviceId();
+      openModal("modalPro");
+    }
+
+    function openModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function getDeviceId() {
+      let devId = localStorage.getItem("vdi_loyer_devid");
+      if (!devId) {
+        devId = "DKL-" + Math.floor(1000 + Math.random() * 9000) + "-" + Math.random().toString(36).substring(2, 4).toUpperCase();
+        localStorage.setItem("vdi_loyer_devid", devId);
+      }
+      return devId;
+    }
+
+    function checkProStatus() {
+      isProActive = localStorage.getItem("vdi_loyer_pro") === "true";
+      const badge = document.getElementById("proBadgeStatus");
+      if (badge && isProActive) {
+        badge.textContent = "Licence Agence Illimitée";
+        badge.className = "bg-sky-500/20 text-sky-400 border border-sky-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold";
+      }
+    }
+
+    function contactWhatsAppForKey() {
+      const devId = getDeviceId();
+      const msg = encodeURIComponent(`Bonjour, je souhaite obtenir ma clé d'activation pour DEKROU LOYER PRO (ID : ${devId})`);
+      window.location.href = `whatsapp://send?phone=${WHATSAPP_CONTACT}&text=${msg}`;
+    }
+
+    function activateProVersion() {
+      const inputKey = document.getElementById("activationKeyInput").value.trim().toUpperCase();
+      const devId = getDeviceId();
+      const expectedKey = generateLicenseKey(devId);
+
+      if (inputKey === expectedKey) {
+        localStorage.setItem("vdi_loyer_pro", "true");
+        isProActive = true;
+        checkProStatus();
+        closeModal("modalPro");
+        alert("🎉 DEKROU LOYER PRO est maintenant activé !");
+      } else {
+        alert("❌ Clé d'activation invalide.");
+      }
+    }
+
+    function generateLicenseKey(deviceId) {
+      let hash = 0;
+      const combined = deviceId.trim().toUpperCase() + SECRET_KEY;
+      for (let i = 0; i < combined.length; i++) {
+        const char = combined.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash |= 0;
+      }
+      const positiveHash = Math.abs(hash).toString();
+      const prefix = deviceId.trim().toUpperCase().split('-')[1] || "0000";
+      const suffix = positiveHash.substring(0, 4);
+      return `DKL-${prefix}-${suffix}`;
+    }
+
+    function getCurrentMonthKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function renderTenants() {
+      const listEl = document.getElementById("tenantsList");
+      const searchVal = document.getElementById("searchInput").value.toLowerCase();
+      const currentMonth = getCurrentMonthKey();
+      const currentDay = new Date().getDate();
+
+      listEl.innerHTML = "";
+
+      let totalExpected = 0;
+      let totalCollected = 0;
+
+      tenants.forEach(t => {
+        totalExpected += t.rentAmount;
+        const paidThisMonth = (t.payments || [])
+          .filter(p => p.month === currentMonth)
+          .reduce((sum, p) => sum + p.amount, 0);
+        totalCollected += paidThisMonth;
+      });
+
+      document.getElementById("totalExpectedRent").textContent = totalExpected.toLocaleString('fr-FR') + " FCFA";
+      document.getElementById("totalCollectedRent").textContent = totalCollected.toLocaleString('fr-FR') + " FCFA";
+      document.getElementById("totalPendingRent").textContent = Math.max(0, totalExpected - totalCollected).toLocaleString('fr-FR') + " FCFA";
+
+      const filtered = tenants.filter(t => {
+        const matches = t.name.toLowerCase().includes(searchVal) || t.lot.toLowerCase().includes(searchVal) || t.phone.includes(searchVal);
+        const paidThisMonth = (t.payments || []).filter(p => p.month === currentMonth).reduce((sum, p) => sum + p.amount, 0);
+        const isLate = (paidThisMonth < t.rentAmount) && (currentDay > t.dueDay);
+
+        if (currentFilter === 'late') return matches && isLate;
+        if (currentFilter === 'ok') return matches && paidThisMonth >= t.rentAmount;
+        return matches;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-10 text-slate-500 text-xs">Aucun locataire enregistré.</div>`;
+        return;
+      }
+
+      filtered.forEach(t => {
+        const paidThisMonth = (t.payments || []).filter(p => p.month === currentMonth).reduce((sum, p) => sum + p.amount, 0);
+        const isPaid = paidThisMonth >= t.rentAmount;
+        const isLate = !isPaid && (currentDay > t.dueDay);
+
+        const card = document.createElement("div");
+        card.className = "bg-slate-800 border border-slate-700/80 rounded-xl p-3.5 space-y-2 shadow-sm";
+        
+        card.innerHTML = `
+          <div class="flex justify-between items-start">
+            <div>
+              <h4 class="font-bold text-slate-100 text-sm">${escapeHtml(t.name)}</h4>
+              <p class="text-[11px] text-sky-400 font-semibold">${escapeHtml(t.lot)}</p>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isPaid ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : (isLate ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40' : 'bg-amber-500/20 text-amber-400 border border-amber-500/40')}">
+              ${isPaid ? 'À jour' : (isLate ? '⚠️ En Retard' : 'En attente')}
+            </span>
+          </div>
+
+          <div class="flex justify-between items-center text-xs pt-1 border-t border-slate-700/50">
+            <span class="text-slate-400">Loyer: <strong class="text-slate-200">${t.rentAmount.toLocaleString('fr-FR')} FCFA</strong></span>
+            <span class="text-slate-400">Échéance: <strong>le ${t.dueDay} du mois</strong></span>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <!-- Bouton Encaisser désactivé si à jour -->
+            ${isPaid ? `
+              <button disabled class="flex-1 bg-slate-700/40 text-slate-500 text-xs py-1.5 rounded-lg font-semibold cursor-not-allowed border border-slate-700/50">
+                ✅ Loyer Soldé
+              </button>
+            ` : `
+              <button onclick="openPayRentModal('${t.id}')" class="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs py-1.5 rounded-lg font-semibold">
+                💵 Encaisser Loyer
+              </button>
+            `}
+            
+            <button onclick="openTenantDetail('${t.id}')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-3 py-1.5 rounded-lg">
+              Fiche & Relance
+            </button>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    function openTenantDetail(id) {
+      selectedTenantId = id;
+      const t = tenants.find(x => x.id === id);
+      if (!t) return;
+
+      document.getElementById("detailTenantName").textContent = t.name;
+      document.getElementById("detailTenantLot").textContent = t.lot;
+      document.getElementById("detailTenantPhone").textContent = t.phone;
+      document.getElementById("detailTenantRent").textContent = t.rentAmount.toLocaleString('fr-FR') + " FCFA";
+      document.getElementById("detailTenantDueDay").textContent = `Chaque ${t.dueDay} du mois`;
+
+      // Désactivation des boutons de relance si le locataire est à jour
+      const currentMonth = getCurrentMonthKey();
+      const paidThisMonth = (t.payments || []).filter(p => p.month === currentMonth).reduce((sum, p) => sum + p.amount, 0);
+      const isPaid = paidThisMonth >= t.rentAmount;
+
+      const notice = document.getElementById("relanceStatusNotice");
+      const btnAmicale = document.getElementById("btnRelanceAmicale");
+      const btnAvis = document.getElementById("btnRelanceAvis");
+      const btnDemeure = document.getElementById("btnRelanceDemeure");
+
+      if (isPaid) {
+        if (notice) notice.classList.remove("hidden");
+        if (btnAmicale) btnAmicale.disabled = true;
+        if (btnAvis) btnAvis.disabled = true;
+        if (btnDemeure) btnDemeure.disabled = true;
+      } else {
+        if (notice) notice.classList.add("hidden");
+        if (btnAmicale) btnAmicale.disabled = false;
+        if (btnAvis) btnAvis.disabled = false;
+        if (btnDemeure) btnDemeure.disabled = false;
+      }
+
+      const histEl = document.getElementById("detailTenantHistory");
+      histEl.innerHTML = "";
+
+      if (t.payments && t.payments.length > 0) {
+        t.payments.forEach(p => {
+          histEl.innerHTML += `
+            <div class="flex justify-between items-center bg-slate-900/60 p-2 rounded border border-slate-800">
+              <div>
+                <span class="font-bold text-emerald-400">Mois : ${p.month}</span>
+                <span class="block text-[10px] text-slate-400">${p.method} — ${new Date(p.date).toLocaleDateString('fr-FR')}</span>
+              </div>
+              <span class="font-bold text-slate-100">${p.amount.toLocaleString('fr-FR')} FCFA</span>
+            </div>
+          `;
+        });
+      } else {
+        histEl.innerHTML = `<div class="p-2 text-slate-500">Aucun règlement enregistré.</div>`;
+      }
+
+      openModal("modalTenantDetail");
+    }
+
+    function openPayRentModal(id) {
+      selectedTenantId = id;
+      const t = tenants.find(x => x.id === id);
+      if (!t) return;
+
+      document.getElementById("payTenantId").value = id;
+      document.getElementById("payTenantInfo").textContent = `Locataire : ${t.name} (${t.lot}) — Loyer : ${t.rentAmount.toLocaleString('fr-FR')} FCFA`;
+      document.getElementById("payRentAmount").value = t.rentAmount;
+      document.getElementById("payRentMonth").value = getCurrentMonthKey();
+      openModal("modalPayRent");
+    }
+
+    function handlePayRentSubmit(e) {
+      e.preventDefault();
+      const t = tenants.find(x => x.id === selectedTenantId);
+      if (!t) return;
+
+      const amt = parseFloat(document.getElementById("payRentAmount").value);
+      const month = document.getElementById("payRentMonth").value;
+      const method = document.getElementById("payRentMethod").value;
+
+      const p = {
+        id: "PAY-" + Date.now(),
+        amount: amt,
+        month: month,
+        method: method,
+        date: new Date().toISOString()
+      };
+
+      t.payments.unshift(p);
+      saveData();
+      closeModal("modalPayRent");
+
+      if (confirm("✅ Règlement enregistré ! Souhaitez-vous générer et envoyer la quittance WhatsApp au locataire ?")) {
+        sendQuittanceWhatsApp(t, p);
+      }
+    }
+
+    function sendQuittanceWhatsApp(tenant, payment) {
+      const dateFormated = new Date(payment.date).toLocaleDateString('fr-FR');
+      let msg = `📄 *QUITTANCE DE LOYER OFFICIELLE* \n`;
+      msg += `----------------------------------\n`;
+      msg += `🏢 *Bien / Lot :* ${tenant.lot}\n`;
+      msg += `👤 *Locataire :* ${tenant.name}\n`;
+      msg += `📅 *Période concernée :* Mois de ${payment.month}\n`;
+      msg += `----------------------------------\n`;
+      msg += `💰 *Montant Perçu :* ${payment.amount.toLocaleString('fr-FR')} FCFA\n`;
+      msg += `💳 *Mode de Règlement :* ${payment.method}\n`;
+      msg += `🗓️ *Date d'Encaissement :* ${dateFormated}\n`;
+      msg += `----------------------------------\n`;
+      msg += `✅ *Statut :* LOYER SOLDÉ POUR CE MOIS\n`;
+      msg += `🔒 *Généré par DEKROU LOYER — Gestion Immobilière*`;
+
+      const cleanPhone = tenant.phone.replace(/[^0-9]/g, '');
+      window.location.href = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
+    }
+
+    function sendTenantRelance(ton) {
+      const t = tenants.find(x => x.id === selectedTenantId);
+      if (!t) return;
+
+      const currentMonth = getCurrentMonthKey();
+      let msg = "";
+
+      if (ton === 'amicale') {
+        msg = `Bonjour ${t.name}, petit rappel amical concernant votre loyer du mois pour l'appartement ${t.lot} (${t.rentAmount.toLocaleString('fr-FR')} FCFA). Merci à vous !`;
+      } else if (ton === 'avis') {
+        msg = `🏢 *AVIS D'ÉCHÉANCE — GESTION LOCATIVE*\nBonjour ${t.name}, sauf erreur de notre part, votre loyer de ${t.rentAmount.toLocaleString('fr-FR')} FCFA (${t.lot}) pour la période ${currentMonth} est arrivé à échéance. Merci de procéder au règlement par Wave/Mobile Money ou Espèces.`;
+      } else {
+        msg = `⚠️ *MISE EN DEMEURE / URGENT*\nM./Mme ${t.name}, nous constatons un retard de paiement pour le loyer de ${t.lot} (${t.rentAmount.toLocaleString('fr-FR')} FCFA). Merci d'effectuer votre mise à jour immédiatement afin d'éviter toute procédure.`;
+      }
+
+      const cleanPhone = t.phone.replace(/[^0-9]/g, '');
+      window.location.href = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
+    }
+
+    function sendTenantStatementWhatsApp() {
+      const t = tenants.find(x => x.id === selectedTenantId);
+      if (!t) return;
+
+      let statement = `📄 *RELEVÉ COMPTE LOCATAIRE — DEKROU LOYER*\n`;
+      statement += `👤 Locataire : ${t.name}\n`;
+      statement += `🏢 Lot : ${t.lot}\n`;
+      statement += `💰 Loyer Mensuel : ${t.rentAmount.toLocaleString('fr-FR')} FCFA\n`;
+      statement += `----------------------------------\n`;
+      statement += `📋 *HISTORIQUE DES ENCAISSEMENTS :*\n`;
+
+      if (t.payments && t.payments.length > 0) {
+        t.payments.forEach(p => {
+          statement += `  - Mois ${p.month} : ${p.amount.toLocaleString('fr-FR')} FCFA (${p.method} le ${new Date(p.date).toLocaleDateString('fr-FR')})\n`;
+        });
+      } else {
+        statement += `  (Aucun paiement enregistré)\n`;
+      }
+
+      statement += `----------------------------------\n`;
+      statement += `🔒 *Généré par DEKROU LOYER*`;
+
+      const cleanPhone = t.phone.replace(/[^0-9]/g, '');
+      window.location.href = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(statement)}`;
+    }
+
+    function openNewTenantModal() {
+      if (!isProActive && tenants.length >= FREE_LIMIT) {
+        openProModalDirectly();
+        return;
+      }
+      document.getElementById("modalTenantTitle").textContent = "Ajouter un Locataire";
+      document.getElementById("editTenantId").value = "";
+      document.getElementById("formNewTenant").reset();
+      document.getElementById("tenantPhone").value = "+225 ";
+      openModal("modalNewTenant");
+    }
+
+    function openEditTenantModal() {
+      const t = tenants.find(x => x.id === selectedTenantId);
+      if (!t) return;
+
+      closeModal("modalTenantDetail");
+      document.getElementById("modalTenantTitle").textContent = "Modifier la Fiche Locataire";
+      document.getElementById("editTenantId").value = t.id;
+      document.getElementById("tenantName").value = t.name;
+      document.getElementById("tenantLot").value = t.lot;
+      document.getElementById("tenantPhone").value = t.phone;
+      document.getElementById("tenantRent").value = t.rentAmount;
+      document.getElementById("tenantDueDay").value = t.dueDay;
+      openModal("modalNewTenant");
+    }
+
+    function handleSaveTenant(e) {
+      e.preventDefault();
+      const editId = document.getElementById("editTenantId").value;
+
+      if (editId) {
+        const t = tenants.find(x => x.id === editId);
+        if (t) {
+          t.name = document.getElementById("tenantName").value.trim();
+          t.lot = document.getElementById("tenantLot").value.trim();
+          t.phone = document.getElementById("tenantPhone").value.trim();
+          t.rentAmount = parseFloat(document.getElementById("tenantRent").value);
+          t.dueDay = parseInt(document.getElementById("tenantDueDay").value);
+        }
+      } else {
+        const newTenant = {
+          id: "TEN-" + Date.now(),
+          name: document.getElementById("tenantName").value.trim(),
+          lot: document.getElementById("tenantLot").value.trim(),
+          phone: document.getElementById("tenantPhone").value.trim(),
+          rentAmount: parseFloat(document.getElementById("tenantRent").value),
+          dueDay: parseInt(document.getElementById("tenantDueDay").value),
+          createdAt: new Date().toISOString(),
+          payments: []
+        };
+        tenants.unshift(newTenant);
+      }
+
+      saveData();
+      closeModal("modalNewTenant");
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      ['all', 'late', 'ok'].forEach(f => {
+        const btn = document.getElementById(`filter-${f}`);
+        if (btn) {
+          btn.className = (f === filter) 
+            ? "flex-1 py-1.5 text-xs font-medium rounded-lg bg-sky-500 text-slate-950 font-bold"
+            : "flex-1 py-1.5 text-xs font-medium rounded-lg bg-slate-800 text-slate-400 border border-slate-700";
+        }
+      });
+      renderTenants();
+    }
+
+    function deleteCurrentTenant() {
+      if (confirm("Voulez-vous supprimer ce locataire et tout son historique ?")) {
+        tenants = tenants.filter(x => x.id !== selectedTenantId);
+        saveData();
+        closeModal("modalTenantDetail");
+      }
+    }
+
+    function exportDataCSV() {
+      if (tenants.length === 0) { alert("Aucun locataire à exporter."); return; }
+      let csvContent = "data:text/csv;charset=utf-8,Nom Locataire,Bien / Lot,Telephone,Loyer Mensuel,Jour Echeance\n";
+      tenants.forEach(t => {
+        csvContent += `"${t.name}","${t.lot}","${t.phone}",${t.rentAmount},${t.dueDay}\n`;
+      });
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `DEKROU_LOYER_Registre_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    function exportDataJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(tenants, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `DEKROU_LOYER_Backup_${new Date().toISOString().slice(0,10)}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported)) {
+            tenants = imported;
+            saveData();
+            alert("✅ Données DEKROU LOYER restaurées avec succès !");
+            closeModal("modalBackup");
+          }
+        } catch (err) { alert("❌ Fichier invalide."); }
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHtml(str) { return str ? str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : ''; }
+  </script>
+</body>
+</html>
