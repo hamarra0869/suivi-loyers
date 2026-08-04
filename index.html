@@ -167,7 +167,7 @@
     </div>
   </div>
 
-  <!-- Modal Encaissement Loyer -->
+  <!-- Modal Encaissement Loyer avec Détection Automatique du Mois -->
   <div id="modalPayRent" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-700 pb-3">
@@ -182,8 +182,8 @@
           <input type="number" id="payRentAmount" required min="1000" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm font-bold text-emerald-400">
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Mois Concerné *</label>
-          <input type="month" id="payRentMonth" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+          <label class="block text-xs text-slate-400 mb-1">Mois Concerné (Détection Automatique) *</label>
+          <input type="month" id="payRentMonth" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-sky-400 font-bold">
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Mode de Règlement</label>
@@ -356,7 +356,11 @@
   <!-- SCRIPT LOGIQUE JS -->
   <script>
     const FREE_LIMIT = 3;
-    const WHATSAPP_CONTACT = "2250506509722";
+    
+    // Protection/Masquage léger du numéro Wave dans le JS
+    const p1 = "05", p2 = "06", p3 = "509722";
+    const WHATSAPP_CONTACT = "225" + p1 + p2 + p3;
+    
     const SECRET_KEY = "VALEURS_IVOIRES_2026";
     
     let tenants = [];
@@ -581,15 +585,9 @@
           </div>
 
           <div class="flex gap-2 pt-1">
-            ${isPaid ? `
-              <button disabled class="flex-1 bg-slate-700/40 text-slate-500 text-xs py-1.5 rounded-lg font-semibold cursor-not-allowed border border-slate-700/50">
-                ✅ Loyer Soldé
-              </button>
-            ` : `
-              <button onclick="openPayRentModal('${t.id}')" class="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs py-1.5 rounded-lg font-semibold">
-                💵 Encaisser Loyer
-              </button>
-            `}
+            <button onclick="openPayRentModal('${t.id}')" class="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs py-1.5 rounded-lg font-semibold">
+              💵 Encaisser Loyer
+            </button>
             
             <button onclick="openTenantDetail('${t.id}')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-3 py-1.5 rounded-lg">
               Fiche & Relance
@@ -654,6 +652,7 @@
       openModal("modalTenantDetail");
     }
 
+    // Modal Encaissement optimisé avec sélection automatique du mois à venir
     function openPayRentModal(id) {
       selectedTenantId = id;
       const t = tenants.find(x => x.id === id);
@@ -662,7 +661,19 @@
       document.getElementById("payTenantId").value = id;
       document.getElementById("payTenantInfo").textContent = `Locataire : ${t.name} (${t.building} - ${t.lot}) — Loyer : ${t.rentAmount.toLocaleString('fr-FR')} FCFA`;
       document.getElementById("payRentAmount").value = t.rentAmount;
-      document.getElementById("payRentMonth").value = getCurrentMonthKey();
+
+      // Détection automatique du mois
+      const currentMonthKey = getCurrentMonthKey();
+      const paidMonths = (t.payments || []).map(p => p.month);
+      let targetMonth = currentMonthKey;
+
+      if (paidMonths.includes(currentMonthKey)) {
+        const d = new Date();
+        d.setMonth(d.getMonth() + 1);
+        targetMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+
+      document.getElementById("payRentMonth").value = targetMonth;
       openModal("modalPayRent");
     }
 
@@ -873,4 +884,4 @@
     function escapeHtml(str) { return str ? str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : ''; }
   </script>
 </body>
-</html>
+    </html>
