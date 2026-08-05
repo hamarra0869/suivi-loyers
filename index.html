@@ -1,26 +1,22 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>DEKROU LOYER - Suivi Multi-Immeubles & Encaissements</title>
+  <title>DEKROU LOYER — Suivi Multi-Immeubles & Encaissements</title>
   
   <meta name="theme-color" content="#0284c7">
-  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="data:application/manifest+json;utf8,{
-    &quot;name&quot;: &quot;DEKROU LOYER&quot;,
-    &quot;short_name&quot;: &quot;DEKROU LOYER&quot;,
-    &quot;start_url&quot;: &quot;.&quot;,
-    &quot;display&quot;: &quot;standalone&quot;,
-    &quot;background_color&quot;: &quot;#0f172a&quot;,
-    &quot;theme_color&quot;: &quot;#0284c7&quot;,
-    &quot;icons&quot;: [{&quot;src&quot;: &quot;https://cdn-icons-png.flaticon.com/512/2489/2489756.png&quot;, &quot;sizes&quot;: &quot;512x512&quot;, &quot;type&quot;: &quot;image/png&quot;}]
-  }">
+  
+  <!-- Manifest PWA Intégré -->
+  <link rel="manifest" href='data:application/manifest+json,{"name":"DEKROU LOYER","short_name":"DEKROU LOYER","start_url":".","display":"standalone","background_color":"#0f172a","theme_color":"#0284c7","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/2489/2489756.png","sizes":"512x512","type":"image/png"}]}'>
 
+  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           colors: {
@@ -38,9 +34,24 @@
   <style>
     body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
     input, select, textarea { -webkit-user-select: text; user-select: text; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
   </style>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen pb-24 font-sans antialiased">
+
+  <!-- Bannière d'Installation PWA -->
+  <div id="pwaBanner" class="hidden bg-sky-600 text-white px-4 py-2.5 flex justify-between items-center text-xs font-semibold shadow-md sticky top-0 z-40">
+    <span class="flex items-center gap-2">📱 Installer l'application sur l'écran d'accueil</span>
+    <button onclick="installPWA()" class="bg-white text-sky-700 px-3 py-1 rounded-lg font-bold text-[11px] shadow hover:bg-slate-100 transition">Installer</button>
+  </div>
+
+  <!-- Notification Banner Toast -->
+  <div id="toastNotification" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-800 border border-slate-700 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none transform translate-y-4">
+    <span id="toastIcon">✨</span>
+    <span id="toastMessage">Message de notification</span>
+  </div>
 
   <!-- En-tête Principal -->
   <header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-30 shadow-md">
@@ -49,13 +60,15 @@
         <div class="w-8 h-8 bg-sky-500 rounded-lg flex items-center justify-center font-bold text-slate-900 text-lg shadow">🏢</div>
         <div>
           <h1 class="font-bold text-base tracking-tight text-white flex items-center gap-1.5">
-            DEKROU LOYER <span class="bg-sky-500 text-slate-900 text-xs px-1.5 py-0.5 rounded font-black">PRO</span>
+            DEKROU <span class="text-sky-400">LOYER</span>
           </h1>
           <p class="text-[10px] text-slate-400 font-medium">Gestion Immobilière & Encaissements</p>
         </div>
       </div>
       <div class="flex gap-1.5">
-        <button onclick="openHelpModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-600">❓ Aide</button>
+        <button onclick="openFeedbackModal()" class="bg-slate-700 hover:bg-slate-600 text-sky-400 text-xs px-2.5 py-1.5 rounded-lg border border-slate-600 font-bold flex items-center gap-1">
+          💡 Vos avis
+        </button>
         <button onclick="openBackupModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-600">💾 Secours</button>
       </div>
     </div>
@@ -68,7 +81,6 @@
     <section class="bg-gradient-to-br from-slate-800 to-slate-800/80 p-4 rounded-2xl border border-slate-700/60 shadow-lg relative overflow-hidden">
       <div class="flex justify-between items-start mb-1">
         <div class="text-xs font-medium text-slate-400 uppercase tracking-wider">Loyers Attendus (<span id="kpiBuildingLabel">Tous Immeubles</span>)</div>
-        <span id="proBadgeStatus" class="bg-slate-700 text-slate-300 text-[10px] px-2 py-0.5 rounded-full cursor-pointer" onclick="openProModalDirectly()">Version Gratuite</span>
       </div>
       
       <div id="totalExpectedRent" class="text-3xl font-black text-sky-400 my-1">0 FCFA</div>
@@ -148,7 +160,7 @@
 
         <div>
           <label class="block text-xs text-slate-400 mb-1">Téléphone WhatsApp (CI) *</label>
-          <input type="tel" id="tenantPhone" required value="+225 " class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm font-mono">
+          <input type="tel" id="tenantPhone" required value="+225 " class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm font-mono font-bold text-sky-400">
         </div>
 
         <div class="grid grid-cols-2 gap-2">
@@ -167,7 +179,7 @@
     </div>
   </div>
 
-  <!-- Modal Encaissement Loyer avec Détection Automatique du Mois -->
+  <!-- Modal Encaissement Loyer -->
   <div id="modalPayRent" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-700 pb-3">
@@ -256,26 +268,6 @@
     </div>
   </div>
 
-  <!-- Modal Aide -->
-  <div id="modalHelp" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-slate-800 w-full max-w-md rounded-2xl border border-slate-700 p-5 space-y-4 relative shadow-2xl">
-      <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-        <h3 class="font-bold text-base text-white">💡 À quoi sert DEKROU LOYER ?</h3>
-        <button onclick="closeModal('modalHelp')" class="text-slate-400 hover:text-white font-bold text-xl">&times;</button>
-      </div>
-      <div class="text-xs text-slate-300 space-y-2.5 leading-relaxed">
-        <p><strong>DEKROU LOYER</strong> simplifie la gestion multi-immeubles :</p>
-        <ul class="list-disc pl-4 space-y-1">
-          <li><strong>Gestion par Immeuble :</strong> Filtrez vos locataires et bilans par Immeuble ou Site.</li>
-          <li><strong>Encaissement :</strong> Saisissez les règlements (Wave, Cash, Virement).</li>
-          <li><strong>Quittances :</strong> Envoyez immédiatement la quittance sur WhatsApp.</li>
-          <li><strong>Désactivation automatique :</strong> Les options se désactivent dès que le locataire est à jour.</li>
-        </ul>
-      </div>
-      <button onclick="closeModal('modalHelp')" class="w-full bg-sky-500 text-slate-950 font-bold py-2.5 rounded-xl text-xs">J'ai compris !</button>
-    </div>
-  </div>
-
   <!-- Modal Backup / Secours -->
   <div id="modalBackup" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4">
@@ -295,84 +287,94 @@
     </div>
   </div>
 
-  <!-- Modal Clé PRO Sobriété & Fluidité -->
-  <div id="modalPro" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <!-- MODALE RETOURS & AVIS CLIENT (REMPLACE LE PAIEMENT) -->
+  <div id="feedbackModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-slate-800 w-full max-w-md rounded-2xl border border-sky-500/40 p-5 space-y-4 relative shadow-2xl">
-      
-      <!-- En-tête DEKROU LOYER -->
+      <button onclick="closeFeedbackModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-sm">✕</button>
+
       <div class="text-center space-y-1">
-        <div class="inline-block bg-sky-500/20 text-sky-400 p-2 rounded-full text-2xl mb-1">⚡</div>
-        <h3 class="font-black text-xl text-white">Passer à DEKROU LOYER PRO</h3>
-        <p class="text-xs text-slate-400">Gestion locative illimitée à vie pour <strong>10 000 FCFA</strong>.</p>
+        <div class="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-sky-400 text-2xl flex items-center justify-center mx-auto mb-1">💬</div>
+        <h3 class="font-black text-lg text-white">Vos impressions comptent !</h3>
+        <p class="text-xs text-slate-400">Aidez-nous à faire évoluer DEKROU LOYER.</p>
       </div>
 
-      <!-- ID Appareil Client -->
-      <div class="bg-slate-900 p-2.5 rounded-xl border border-slate-700 text-center space-y-0.5">
-        <div class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Votre ID Appareil Unique :</div>
-        <div id="deviceIdDisplay" class="font-mono font-bold text-sky-400 text-base tracking-wider">DKL-XXXX-XX</div>
+      <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-700 space-y-2 text-xs text-slate-300">
+        <p>Vous utilisez <strong>DEKROU LOYER</strong> pour gérer vos appartements et baux.</p>
+        <p class="text-slate-400 text-[11px]">Quelles améliorations ou nouvelles fonctionnalités aimeriez-vous voir dans l'application ?</p>
       </div>
 
-      <!-- Encart Information Règlement Sobriété -->
-      <div class="bg-slate-900 border border-slate-700 rounded-xl p-3.5 space-y-2">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs bg-[#1dcaff]/20 text-[#1dcaff] font-bold px-2 py-0.5 rounded">Paiement Wave</span>
-          </div>
-          <span class="text-xs font-black text-sky-400">10 000 FCFA à vie</span>
-        </div>
+      <button onclick="sendFeedbackWhatsApp()" 
+        class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-xs transition shadow-lg flex items-center justify-center gap-2">
+        <span>💬 Transmettre mes retours sur WhatsApp</span>
+      </button>
 
-        <div class="text-xs space-y-1 text-slate-300">
-          <div class="flex items-center justify-between whitespace-nowrap pt-1 gap-1">
-            <span class="text-slate-400 shrink-0">Numéro de transfert :</span>
-            <strong class="font-mono text-xs sm:text-sm text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700 shrink-0">05 06 50 97 22</strong>
-          </div>
-          <p class="text-[11px] text-slate-400 pt-1 leading-snug">
-            1. Effectuez le paiement de 10 000 FCFA par Wave.<br>
-            2. Cliquez ci-dessous pour transmettre votre ID et votre reçu.
-          </p>
-        </div>
-      </div>
-
-      <!-- Action WhatsApp (Bouton Vert WhatsApp) -->
-      <div class="space-y-2">
-        <button onclick="contactWhatsAppForKey()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition">
-          💬 Obtenir ma Clé
-        </button>
-
-        <!-- Saisie Clé d'activation -->
-        <div class="pt-2 border-t border-slate-700/80">
-          <label class="block text-xs text-slate-400 mb-1">Clé d'Activation reçue :</label>
-          <div class="flex gap-2">
-            <input type="text" id="activationKeyInput" placeholder="Ex: DKL-8392-8821" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase text-sky-400 font-bold">
-            <button onclick="activateProVersion()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-black px-4 rounded-lg text-xs">Activer</button>
-          </div>
-        </div>
-      </div>
-
-      <button onclick="closeModal('modalPro')" class="w-full text-xs text-slate-500 hover:text-slate-400 pt-1">Fermer</button>
+      <button onclick="closeFeedbackModal()" class="w-full bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs py-2 rounded-xl font-semibold transition">
+        Continuer l'utilisation
+      </button>
     </div>
   </div>
 
   <!-- SCRIPT LOGIQUE JS -->
   <script>
-    const FREE_LIMIT = 3;
-    
-    // Protection/Masquage léger du numéro Wave dans le JS
-    const p1 = "05", p2 = "06", p3 = "509722";
-    const WHATSAPP_CONTACT = "225" + p1 + p2 + p3;
-    
-    const SECRET_KEY = "VALEURS_IVOIRES_2026";
-    
     let tenants = [];
     let currentStatusFilter = 'all';
     let currentBuildingFilter = 'ALL';
     let selectedTenantId = null;
-    let isProActive = false;
+    let deferredPrompt;
 
     document.addEventListener("DOMContentLoaded", () => {
       initDatabase();
-      checkProStatus();
+      setupPhonePrefixGuard();
+      registerServiceWorker();
     });
+
+    // PWA Installation
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('pwaBanner').classList.remove('hidden');
+    });
+
+    function installPWA() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => {
+          document.getElementById('pwaBanner').classList.add('hidden');
+          deferredPrompt = null;
+        });
+      }
+    }
+
+    function registerServiceWorker() {
+      if ('serviceWorker' in navigator) {
+        const swCode = `
+          self.addEventListener('install', (e) => self.skipWaiting());
+          self.addEventListener('activate', (e) => self.clients.claim());
+          self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request).catch(() => caches.match(e.request))));
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+      }
+    }
+
+    function showToast(message, icon = "✨") {
+      const toast = document.getElementById("toastNotification");
+      document.getElementById("toastMessage").textContent = message;
+      document.getElementById("toastIcon").textContent = icon;
+      toast.classList.remove("opacity-0", "pointer-events-none", "translate-y-4");
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "pointer-events-none", "translate-y-4");
+      }, 3500);
+    }
+
+    function setupPhonePrefixGuard() {
+      const phoneInput = document.getElementById("tenantPhone");
+      phoneInput.addEventListener("input", () => {
+        if (!phoneInput.value.startsWith("+225 ")) {
+          phoneInput.value = "+225 ";
+        }
+      });
+    }
 
     function initDatabase() {
       const saved = localStorage.getItem("vdi_dekrou_tenants");
@@ -429,11 +431,16 @@
       renderTenants();
     }
 
-    function openHelpModal() { openModal("modalHelp"); }
     function openBackupModal() { openModal("modalBackup"); }
-    function openProModalDirectly() {
-      document.getElementById("deviceIdDisplay").textContent = getDeviceId();
-      openModal("modalPro");
+    function openFeedbackModal() { openModal("feedbackModal"); }
+    function closeFeedbackModal() { closeModal("feedbackModal"); }
+
+    function sendFeedbackWhatsApp() {
+      const msg = encodeURIComponent(
+        `👋 Bonjour,\n\nVoici mes retours et suggestions pour l'application *DEKROU LOYER* :\n\n- `
+      );
+      window.open(`https://wa.me/?text=${msg}`, '_blank');
+      closeFeedbackModal();
     }
 
     function openModal(id) {
@@ -444,63 +451,6 @@
     function closeModal(id) {
       const modal = document.getElementById(id);
       if (modal) modal.classList.add("hidden");
-    }
-
-    function getDeviceId() {
-      let devId = localStorage.getItem("vdi_loyer_devid");
-      if (!devId) {
-        devId = "DKL-" + Math.floor(1000 + Math.random() * 9000) + "-" + Math.random().toString(36).substring(2, 4).toUpperCase();
-        localStorage.setItem("vdi_loyer_devid", devId);
-      }
-      return devId;
-    }
-
-    function checkProStatus() {
-      isProActive = localStorage.getItem("vdi_loyer_pro") === "true";
-      const badge = document.getElementById("proBadgeStatus");
-      if (badge && isProActive) {
-        badge.textContent = "Licence Agence Illimitée";
-        badge.className = "bg-sky-500/20 text-sky-400 border border-sky-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold";
-      }
-    }
-
-    function contactWhatsAppForKey() {
-      const devId = getDeviceId();
-      let msg = `Bonjour, je souhaite activer DEKROU LOYER PRO (10 000 FCFA).\n\n`;
-      msg += `📲 *Mon ID Appareil :* ${devId}\n`;
-      msg += `👉 Je procède au transfert Wave sur le 0506509722 et je vous envoie la capture du reçu dans la foulée.`;
-      
-      window.location.href = `whatsapp://send?phone=${WHATSAPP_CONTACT}&text=${encodeURIComponent(msg)}`;
-    }
-
-    function activateProVersion() {
-      const inputKey = document.getElementById("activationKeyInput").value.trim().toUpperCase();
-      const devId = getDeviceId();
-      const expectedKey = generateLicenseKey(devId);
-
-      if (inputKey === expectedKey) {
-        localStorage.setItem("vdi_loyer_pro", "true");
-        isProActive = true;
-        checkProStatus();
-        closeModal("modalPro");
-        alert("🎉 DEKROU LOYER PRO est maintenant activé !");
-      } else {
-        alert("❌ Clé d'activation invalide.");
-      }
-    }
-
-    function generateLicenseKey(deviceId) {
-      let hash = 0;
-      const combined = deviceId.trim().toUpperCase() + SECRET_KEY;
-      for (let i = 0; i < combined.length; i++) {
-        const char = combined.charCodeAt(i);
-        hash = ((hash << 5) - hash) + char;
-        hash |= 0;
-      }
-      const positiveHash = Math.abs(hash).toString();
-      const prefix = deviceId.trim().toUpperCase().split('-')[1] || "0000";
-      const suffix = positiveHash.substring(0, 4);
-      return `DKL-${prefix}-${suffix}`;
     }
 
     function getCurrentMonthKey() {
@@ -652,7 +602,6 @@
       openModal("modalTenantDetail");
     }
 
-    // Modal Encaissement optimisé avec sélection automatique du mois à venir
     function openPayRentModal(id) {
       selectedTenantId = id;
       const t = tenants.find(x => x.id === id);
@@ -662,7 +611,6 @@
       document.getElementById("payTenantInfo").textContent = `Locataire : ${t.name} (${t.building} - ${t.lot}) — Loyer : ${t.rentAmount.toLocaleString('fr-FR')} FCFA`;
       document.getElementById("payRentAmount").value = t.rentAmount;
 
-      // Détection automatique du mois
       const currentMonthKey = getCurrentMonthKey();
       const paidMonths = (t.payments || []).map(p => p.month);
       let targetMonth = currentMonthKey;
@@ -697,10 +645,9 @@
       t.payments.unshift(p);
       saveData();
       closeModal("modalPayRent");
+      showToast("Règlement enregistré !", "✅");
 
-      if (confirm("✅ Règlement enregistré ! Souhaitez-vous générer et envoyer la quittance WhatsApp au locataire ?")) {
-        sendQuittanceWhatsApp(t, p);
-      }
+      sendQuittanceWhatsApp(t, p);
     }
 
     function sendQuittanceWhatsApp(tenant, payment) {
@@ -717,7 +664,8 @@
       msg += `🗓️ *Date d'Encaissement :* ${dateFormated}\n`;
       msg += `----------------------------------\n`;
       msg += `✅ *Statut :* LOYER SOLDÉ POUR CE MOIS\n`;
-      msg += `🔒 *Généré par DEKROU LOYER — Gestion Immobilière*`;
+      msg += `🔒 *Généré par DEKROU LOYER — Gestion Immobilière*\n`;
+      msg += `_Conformément à la loi n° 2013-450, vos données sont conservées uniquement pour la gestion de votre quittance._`;
 
       const cleanPhone = tenant.phone.replace(/[^0-9]/g, '');
       window.location.href = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
@@ -770,8 +718,10 @@
     }
 
     function openNewTenantModal() {
-      if (!isProActive && tenants.length >= FREE_LIMIT) {
-        openProModalDirectly();
+      // Invite l'utilisateur à donner son avis au bout de 3 locataires créés
+      if (tenants.length === 3 && !localStorage.getItem("vdi_loyer_feedback_prompted")) {
+        localStorage.setItem("vdi_loyer_feedback_prompted", "true");
+        openFeedbackModal();
         return;
       }
       document.getElementById("modalTenantTitle").textContent = "Ajouter un Locataire";
@@ -811,6 +761,7 @@
           t.rentAmount = parseFloat(document.getElementById("tenantRent").value);
           t.dueDay = parseInt(document.getElementById("tenantDueDay").value);
         }
+        showToast("Fiche locataire mise à jour.", "✏️");
       } else {
         const newTenant = {
           id: "TEN-" + Date.now(),
@@ -824,6 +775,7 @@
           payments: []
         };
         tenants.unshift(newTenant);
+        showToast("Locataire ajouté avec succès !", "✅");
       }
 
       saveData();
@@ -831,15 +783,14 @@
     }
 
     function deleteCurrentTenant() {
-      if (confirm("Voulez-vous supprimer ce locataire et tout son historique ?")) {
-        tenants = tenants.filter(x => x.id !== selectedTenantId);
-        saveData();
-        closeModal("modalTenantDetail");
-      }
+      tenants = tenants.filter(x => x.id !== selectedTenantId);
+      saveData();
+      closeModal("modalTenantDetail");
+      showToast("Locataire supprimé.", "🗑️");
     }
 
     function exportDataCSV() {
-      if (tenants.length === 0) { alert("Aucun locataire à exporter."); return; }
+      if (tenants.length === 0) { showToast("Aucun locataire à exporter.", "⚠️"); return; }
       let csvContent = "data:text/csv;charset=utf-8,Immeuble,Nom Locataire,Bien / Lot,Telephone,Loyer Mensuel,Jour Echeance\n";
       tenants.forEach(t => {
         csvContent += `"${t.building || 'Général'}","${t.name}","${t.lot}","${t.phone}",${t.rentAmount},${t.dueDay}\n`;
@@ -873,10 +824,10 @@
           if (Array.isArray(imported)) {
             tenants = imported;
             saveData();
-            alert("✅ Données DEKROU LOYER restaurées avec succès !");
+            showToast("Données restaurées !", "✅");
             closeModal("modalBackup");
           }
-        } catch (err) { alert("❌ Fichier invalide."); }
+        } catch (err) { showToast("Fichier invalide.", "❌"); }
       };
       reader.readAsText(file);
     }
@@ -884,4 +835,4 @@
     function escapeHtml(str) { return str ? str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : ''; }
   </script>
 </body>
-    </html>
+</html>
